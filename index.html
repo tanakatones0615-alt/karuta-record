@@ -195,7 +195,14 @@
   let currentUser = null;
 
   function normalizeFullName(name) { return String(name || '').trim().replace(/\s+/g, ' '); }
-  function formatDateShort(dateStr) { const p = String(dateStr).split('-'); return p.length === 3 ? `${parseInt(p[1],10)}/${parseInt(p[2],10)}` : dateStr; }
+  function formatDateShort(dateStr) {
+  const s = String(dateStr || '');
+  const p = s.split('-');
+  if (p.length === 3) return `${parseInt(p[1], 10)}/${parseInt(p[2], 10)}`;
+  const d = new Date(s);
+  if (!isNaN(d.getTime())) return `${d.getMonth() + 1}/${d.getDate()}`;
+  return s;
+}
 
   async function apiGet() {
     const res = await fetch(API_URL, { method: 'GET' });
