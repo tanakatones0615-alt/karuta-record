@@ -400,13 +400,19 @@
     const list = [];
     state.matches.forEach(m => {
       if (normalizeFullName(m.memberName) === me) {
-        list.push({ ...m, grade: m.memberGrade || m.grade || '-', isMirrored: false });
+        // 自分が登録した行 → 相手の級（oppGrade）を表示・集計に使う
+        list.push({
+          ...m,
+          grade: m.oppGrade || m.grade || '-',
+          isMirrored: false
+        });
       } else if (m.oppType === 'internal' && normalizeFullName(m.oppName) === me) {
+        // 相手が登録した行（反転表示） → 登録者＝対戦相手の級（memberGrade）を表示・集計に使う
         list.push({
           ...m,
           oppName: m.memberName,
           result: m.result === 'win' ? 'lose' : 'win',
-          grade: m.oppGrade || '-',
+          grade: m.memberGrade || m.grade || '-',
           isMirrored: true
         });
       }
