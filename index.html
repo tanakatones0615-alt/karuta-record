@@ -63,6 +63,14 @@
     .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
     .grid-3 { display: grid; grid-template-columns: 1fr 1fr auto; gap: 1rem; align-items: end; }
     @media (max-width: 600px) { .grid-2, .grid-3 { grid-template-columns: 1fr; } }
+    
+    #admin-tab-matrix .table-wrap { max-height: 70vh; overflow: auto; }
+    #matrix-table { border-collapse: separate; border-spacing: 0; font-size: 0.78rem; margin-top: 0.5rem; }
+    #matrix-table th, #matrix-table td { border: 1px solid var(--border); padding: 0.35rem; text-align: center; }
+    #matrix-table thead th { position: sticky; top: 0; z-index: 2; background: #edf2f7; }
+    #matrix-table tbody th:first-child { position: sticky; left: 0; z-index: 1; background: #edf2f7; text-align: left; white-space: nowrap; }
+    #matrix-table thead th:first-child { left: 0; z-index: 3; }
+    #matrix-table .matrix-cell { min-width: 64px; white-space: normal; line-height: 1.15; }
   </style>
 </head>
 <body>
