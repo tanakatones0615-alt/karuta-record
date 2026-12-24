@@ -63,7 +63,7 @@
     .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
     .grid-3 { display: grid; grid-template-columns: 1fr 1fr auto; gap: 1rem; align-items: end; }
     @media (max-width: 600px) { .grid-2, .grid-3 { grid-template-columns: 1fr; } }
-    
+
     #admin-tab-matrix .table-wrap { max-height: 70vh; overflow: auto; }
     #matrix-table { border-collapse: separate; border-spacing: 0; font-size: 0.78rem; margin-top: 0.5rem; }
     #matrix-table th, #matrix-table td { border: 1px solid var(--border); padding: 0.35rem; text-align: center; }
@@ -409,11 +409,21 @@
     return { normNames, displayMap, matrix };
   }
 
+  function toLastName(fullName) {
+    const s = String(fullName || '').trim();
+    const parts = s.split(/[\s\u3000]+/);
+    return parts[0] || s;
+  }
+
   function renderMatrix() {
     const table = document.getElementById('matrix-table');
     if (!state.members.length) { table.innerHTML = '<tr><td>部員が登録されていません。</td></tr>'; return; }
     const { normNames, displayMap, matrix } = buildInternalMatrixData();
-    let html = '<thead><tr><th>氏名</th>' + normNames.map(n=>`<th>${displayMap[n]}</th>`).join('') + '</tr></thead><tbody>';
+    let html = '<thead><tr><th>氏名</th>' + normNames.map(n => {
+      const full = displayMap[n] || n;
+      const shortName = toLastName(full);
+      return `<th title="${full}">${shortName}</th>`;
+    }).join('') + '</tr></thead><tbody>';
     normNames.forEach(r => {
       html += `<tr><th>${displayMap[r]}</th>` + normNames.map(c => r===c ? '<td class="cell-self">／</td>' : (matrix[r][c] ? `<td class="matrix-cell ${matrix[r][c].isWin?'cell-win':'cell-lose'}">${matrix[r][c].text}</td>` : '<td>-</td>')).join('') + '</tr>';
     });
