@@ -70,7 +70,11 @@
     #matrix-table thead th { position: sticky; top: 0; z-index: 2; background: #edf2f7; }
     #matrix-table tbody th:first-child { position: sticky; left: 0; z-index: 1; background: #edf2f7; text-align: left; white-space: nowrap; }
     #matrix-table thead th:first-child { left: 0; z-index: 3; }
-    #matrix-table .matrix-cell { min-width: 64px; white-space: normal; line-height: 1.15; }
+    #matrix-table .matrix-cell {
+  min-width: 90px; /* 12/24 〇3 などが収まらない場合は 100px〜110px に調整 */
+  white-space: nowrap;
+  line-height: 1.2;
+}
   </style>
 </head>
 <body>
