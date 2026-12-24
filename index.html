@@ -61,8 +61,9 @@
     .alert-success { background: var(--win); color: var(--win-text); }
     .alert-error { background: var(--lose); color: var(--lose-text); }
     .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
-    .grid-3 { display: grid; grid-template-columns: 1fr 1fr auto; gap: 1rem; align-items: end; }
-    @media (max-width: 600px) { .grid-2, .grid-3 { grid-template-columns: 1fr; } }
+    .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr auto; gap: 0.75rem; align-items: end; }
+    .note-box { background: #edf2f7; padding: 0.6rem 0.9rem; border-radius: 4px; font-size: 0.9rem; margin-bottom: 1rem; }
+    @media (max-width: 720px) { .grid-2, .grid-3 { grid-template-columns: 1fr; } }
 
     #admin-tab-matrix .table-wrap { max-height: 70vh; overflow: auto; }
     #matrix-table { border-collapse: separate; border-spacing: 0; font-size: 0.78rem; margin-top: 0.5rem; }
@@ -71,10 +72,10 @@
     #matrix-table tbody th:first-child { position: sticky; left: 0; z-index: 1; background: #edf2f7; text-align: left; white-space: nowrap; }
     #matrix-table thead th:first-child { left: 0; z-index: 3; }
     #matrix-table .matrix-cell {
-  min-width: 90px; /* 12/24 〇3 などが収まらない場合は 100px〜110px に調整 */
-  white-space: nowrap;
-  line-height: 1.2;
-}
+      min-width: 90px;
+      white-space: nowrap;
+      line-height: 1.2;
+    }
   </style>
 </head>
 <body>
@@ -125,16 +126,9 @@
     <div id="member-tab-input" class="card">
       <h2>対戦結果入力</h2>
       <div id="match-msg" class="alert alert-success hidden"></div>
+      <div class="note-box">あなたの現在の登録級：<strong id="my-current-grade-label">-</strong>（記録時点の級で保存されます）</div>
       <form onsubmit="handleAddMatch(event)">
-        <div class="grid-2">
-          <div class="form-group"><label>日付</label><input type="date" id="match-date" required></div>
-          <div class="form-group">
-            <label>級（自分の）</label>
-            <select id="match-grade" required>
-              <option value="A級">A級</option><option value="B級">B級</option><option value="C級">C級</option><option value="D級">D級</option><option value="E級">E級</option>
-            </select>
-          </div>
-        </div>
+        <div class="form-group"><label>日付</label><input type="date" id="match-date" required></div>
         <div class="form-group">
           <label>対戦相手の区分</label>
           <div class="radio-group">
@@ -144,18 +138,20 @@
         </div>
         <div id="opp-internal-field" class="form-group">
           <label>対戦相手（部内・フルネーム）</label>
-          <select id="match-opp-internal"></select>
-          <div style="margin-top:0.5rem;">
-            <label style="font-weight:normal;font-size:0.85rem;">相手の級（任意・わかれば）</label>
-            <select id="match-opp-grade">
-              <option value="">未設定</option>
+          <select id="match-opp-internal" onchange="updateInternalOppGradePreview()"></select>
+          <div style="font-size:0.85rem; color:#4a5568; margin-top:0.35rem;">相手の登録級：<strong id="opp-internal-grade-label">-</strong>（自動反映）</div>
+        </div>
+        <div id="opp-external-field" class="hidden">
+          <div class="grid-2">
+            <div class="form-group"><label>学校名</label><input type="text" id="match-opp-school"></div>
+            <div class="form-group"><label>相手氏名（フルネーム）</label><input type="text" id="match-opp-external"></div>
+          </div>
+          <div class="form-group">
+            <label>相手の級（部外戦のみ入力）</label>
+            <select id="match-opp-external-grade">
               <option value="A級">A級</option><option value="B級">B級</option><option value="C級">C級</option><option value="D級">D級</option><option value="E級">E級</option>
             </select>
           </div>
-        </div>
-        <div id="opp-external-field" class="grid-2 hidden">
-          <div class="form-group"><label>学校名</label><input type="text" id="match-opp-school"></div>
-          <div class="form-group"><label>相手氏名（フルネーム）</label><input type="text" id="match-opp-external"></div>
         </div>
         <div class="grid-2">
           <div class="form-group"><label>勝敗（あなたから見て）</label><select id="match-result" required><option value="win">〇 勝ち</option><option value="lose">× 負け</option></select></div>
@@ -197,11 +193,17 @@
       <form onsubmit="handleAddMember(event)" style="margin-bottom: 1.5rem;">
         <div class="grid-3">
           <div class="form-group" style="margin-bottom:0;"><label>氏名（フルネーム）</label><input type="text" id="new-member-name" required></div>
-          <div class="form-group" style="margin-bottom:0;"><label>パスワード（手打ち設定）</label><input type="text" id="new-member-pass" required></div>
+          <div class="form-group" style="margin-bottom:0;"><label>パスワード</label><input type="text" id="new-member-pass" required></div>
+          <div class="form-group" style="margin-bottom:0;">
+            <label>級</label>
+            <select id="new-member-grade">
+              <option value="A級">A級</option><option value="B級">B級</option><option value="C級">C級</option><option value="D級">D級</option><option value="E級" selected>E級</option>
+            </select>
+          </div>
           <button type="submit" class="btn">部員を登録</button>
         </div>
       </form>
-      <div class="table-wrap"><table><thead><tr><th>氏名（フルネーム）</th><th>パスワード</th><th>操作</th></tr></thead><tbody id="admin-members-tbody"></tbody></table></div>
+      <div class="table-wrap"><table><thead><tr><th>氏名（フルネーム）</th><th>パスワード</th><th>級（昇級変更）</th><th>操作</th></tr></thead><tbody id="admin-members-tbody"></tbody></table></div>
     </div>
     <div id="admin-tab-external" class="card hidden">
       <h2>他校の選手データ（学校別グループ）</h2>
@@ -212,19 +214,24 @@
 
 <script>
   const API_URL = 'https://script.google.com/macros/s/AKfycbyyY3PFj1x13K1Vo98XiRYHPk_BO65A-bZwgX0z1_u1BLgqSEpADQ4814wId3H1TDHEuw/exec';
+  const GRADES = ['A級', 'B級', 'C級', 'D級', 'E級'];
 
   let state = { members: [], matches: [], adminPass: 'admin' };
   let currentUser = null;
 
   function normalizeFullName(name) { return String(name || '').trim().replace(/\s+/g, ' '); }
+  function findMemberByName(name) {
+    const n = normalizeFullName(name);
+    return state.members.find(m => normalizeFullName(m.name) === n) || null;
+  }
   function formatDateShort(dateStr) {
-  const s = String(dateStr || '');
-  const p = s.split('-');
-  if (p.length === 3) return `${parseInt(p[1], 10)}/${parseInt(p[2], 10)}`;
-  const d = new Date(s);
-  if (!isNaN(d.getTime())) return `${d.getMonth() + 1}/${d.getDate()}`;
-  return s;
-}
+    const s = String(dateStr || '');
+    const p = s.split('-');
+    if (p.length === 3) return `${parseInt(p[1], 10)}/${parseInt(p[2], 10)}`;
+    const d = new Date(s);
+    if (!isNaN(d.getTime())) return `${d.getMonth() + 1}/${d.getDate()}`;
+    return s;
+  }
 
   async function apiGet() {
     const res = await fetch(API_URL, { method: 'GET' });
@@ -327,11 +334,20 @@
   }
 
   function populateInternalOpponents() {
+    const meMember = findMemberByName(currentUser.name);
+    document.getElementById('my-current-grade-label').textContent = (meMember && meMember.grade) || '未設定';
     const sel = document.getElementById('match-opp-internal'); sel.innerHTML = '';
     const me = normalizeFullName(currentUser.name);
     state.members.filter(m => normalizeFullName(m.name) !== me).forEach(m => {
       const o = document.createElement('option'); o.value = m.name; o.textContent = m.name; sel.appendChild(o);
     });
+    updateInternalOppGradePreview();
+  }
+
+  function updateInternalOppGradePreview() {
+    const oppName = document.getElementById('match-opp-internal').value;
+    const oppMember = findMemberByName(oppName);
+    document.getElementById('opp-internal-grade-label').textContent = (oppMember && oppMember.grade) || '未設定';
   }
 
   function toggleOpponentFields() {
@@ -343,14 +359,30 @@
   async function handleAddMatch(e) {
     e.preventDefault();
     const oppType = document.querySelector('input[name="oppType"]:checked').value;
+    const meMember = findMemberByName(currentUser.name);
+    const myGrade = (meMember && meMember.grade) || 'E級';
+
+    let oppName = '';
+    let oppGrade = '';
+    if (oppType === 'internal') {
+      oppName = normalizeFullName(document.getElementById('match-opp-internal').value);
+      const oppMember = findMemberByName(oppName);
+      oppGrade = (oppMember && oppMember.grade) || '';
+    } else {
+      oppName = normalizeFullName(document.getElementById('match-opp-external').value);
+      oppGrade = document.getElementById('match-opp-external-grade').value;
+    }
+
     const match = {
       id: 'match_' + Date.now(),
       date: document.getElementById('match-date').value,
       memberName: normalizeFullName(currentUser.name),
       oppType,
       oppSchool: oppType === 'external' ? document.getElementById('match-opp-school').value.trim() : '',
-      oppName: oppType === 'internal' ? document.getElementById('match-opp-internal').value : normalizeFullName(document.getElementById('match-opp-external').value),
-      grade: document.getElementById('match-grade').value,
+      oppName,
+      grade: myGrade,
+      memberGrade: myGrade,
+      oppGrade,
       result: document.getElementById('match-result').value,
       diff: parseInt(document.getElementById('match-diff').value, 10),
       createdAt: Date.now()
@@ -367,8 +399,17 @@
     const me = normalizeFullName(userName);
     const list = [];
     state.matches.forEach(m => {
-      if (normalizeFullName(m.memberName) === me) list.push({ ...m });
-      else if (m.oppType === 'internal' && normalizeFullName(m.oppName) === me) list.push({ ...m, oppName: m.memberName, result: m.result === 'win' ? 'lose' : 'win' });
+      if (normalizeFullName(m.memberName) === me) {
+        list.push({ ...m, grade: m.memberGrade || m.grade || '-', isMirrored: false });
+      } else if (m.oppType === 'internal' && normalizeFullName(m.oppName) === me) {
+        list.push({
+          ...m,
+          oppName: m.memberName,
+          result: m.result === 'win' ? 'lose' : 'win',
+          grade: m.oppGrade || '-',
+          isMirrored: true
+        });
+      }
     });
     return list.sort((a,b) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt);
   }
@@ -395,16 +436,15 @@
     document.getElementById('stats-month').classList.toggle('hidden', type !== 'month');
     document.getElementById('stats-year').classList.toggle('hidden', type !== 'year');
     const target = type === 'month' ? document.getElementById('stats-month').value : document.getElementById('stats-year').value;
-    const my = getUserMatches(currentUser.name).filter(m => m.date.startsWith(target));
-    const grades = ['A級','B級','C級','D級','E級'];
+    const my = getUserMatches(currentUser.name).filter(m => m.date.startsWith(target) && GRADES.includes(m.grade));
     let totAll = 0, winAll = 0;
-    let html = grades.map(g => {
+    let html = GRADES.map(g => {
       const list = my.filter(m => m.grade === g);
       const t = list.length, w = list.filter(m => m.result === 'win').length;
       totAll += t; winAll += w;
       return `<tr><td><strong>${g}</strong></td><td>${t}</td><td>${w}</td><td>${t-w}</td><td>${t ? ((w/t)*100).toFixed(1)+'%' : '-'}</td></tr>`;
     }).join('');
-    html += `<tr class="total-row"><td>全体（全級合計）</td><td>${totAll}</td><td>${winAll}</td><td>${totAll-winAll}</td><td>${totAll ? ((winAll/totAll)*100).toFixed(1)+'%' : '-'}</td></tr>`;
+    html += `<tr class="total-row"><td>全体（級確定分合計）</td><td>${totAll}</td><td>${winAll}</td><td>${totAll-winAll}</td><td>${totAll ? ((winAll/totAll)*100).toFixed(1)+'%' : '-'}</td></tr>`;
     document.getElementById('stats-tbody').innerHTML = html;
   }
 
@@ -460,10 +500,28 @@
 
   async function handleAddMember(e) {
     e.preventDefault();
-    const member = { id: 'm_' + Date.now(), name: normalizeFullName(document.getElementById('new-member-name').value), password: document.getElementById('new-member-pass').value.trim() };
+    const member = {
+      id: 'm_' + Date.now(),
+      name: normalizeFullName(document.getElementById('new-member-name').value),
+      password: document.getElementById('new-member-pass').value.trim(),
+      grade: document.getElementById('new-member-grade').value
+    };
     const res = await apiPost({ action: 'addMember', member });
     if (!res.ok) { alert('登録失敗: ' + res.error); return; }
-    state.members.push(member); e.target.reset(); renderAdminMembers();
+    state.members.push(member); e.target.reset();
+    document.getElementById('new-member-grade').value = 'E級';
+    renderAdminMembers();
+  }
+
+  async function updateMemberGrade(id, grade) {
+    const res = await apiPost({ action: 'updateMemberGrade', id, grade });
+    if (!res.ok) { alert('級変更失敗: ' + res.error); return; }
+    const m = state.members.find(x => x.id === id);
+    if (m) m.grade = grade;
+    const msg = document.getElementById('member-mgmt-msg');
+    msg.textContent = `${m ? m.name : '部員'} の級を ${grade} に更新しました（過去の対戦記録は変更されません）。`;
+    msg.classList.remove('hidden');
+    setTimeout(() => msg.classList.add('hidden'), 3000);
   }
 
   async function deleteMember(id) {
@@ -474,7 +532,10 @@
   }
 
   function renderAdminMembers() {
-    document.getElementById('admin-members-tbody').innerHTML = state.members.map(m => `<tr><td>${m.name}</td><td><code>${m.password}</code></td><td><button class="btn btn-danger" onclick="deleteMember('${m.id}')">削除</button></td></tr>`).join('') || '<tr><td colspan="3">登録なし</td></tr>';
+    document.getElementById('admin-members-tbody').innerHTML = state.members.map(m => {
+      const opts = GRADES.map(g => `<option value="${g}" ${(m.grade || 'E級') === g ? 'selected' : ''}>${g}</option>`).join('');
+      return `<tr><td>${m.name}</td><td><code>${m.password}</code></td><td><select onchange="updateMemberGrade('${m.id}', this.value)" style="width:auto; padding:0.25rem 0.5rem;">${opts}</select></td><td><button class="btn btn-danger" onclick="deleteMember('${m.id}')">削除</button></td></tr>`;
+    }).join('') || '<tr><td colspan="4">登録なし</td></tr>';
   }
 
   function renderAdminExternal() {
