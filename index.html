@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>競技かるた対戦結果記録ソフト</title>
+  <title>競技かるた対戦結果記録ソフト（共有版）</title>
   <style>
     :root {
       --primary: #2b6cb0;
@@ -81,7 +81,7 @@
 <body>
 
 <header>
-  <h1>競技かるた 対戦結果記録システム</h1>
+  <h1>競技かるた 対戦結果記録システム（共有版）</h1>
   <div id="header-user" class="hidden">
     <span id="current-user-label" style="margin-right: 0.75rem; font-size: 0.9rem;"></span>
     <button class="btn btn-secondary btn-sm" onclick="syncFromServer(true)">再読み込み</button>
@@ -100,7 +100,7 @@
     <form id="form-member-login" onsubmit="handleMemberLogin(event)">
       <div class="form-group">
         <label>氏名（フルネーム）</label>
-        <input type="text" id="login-member-name" placeholder="例: 佐藤 太郎" required>
+        <input type="text" id="login-member-name" placeholder="例: 佐藤 花子" required>
       </div>
       <div class="form-group">
         <label>パスワード</label>
@@ -133,7 +133,7 @@
           <label>対戦相手の区分</label>
           <div class="radio-group">
             <label><input type="radio" name="oppType" value="internal" checked onchange="toggleOpponentFields()"> 部内の人</label>
-            <label><input type="radio" name="oppType" value="coach" onchange="toggleOpponentFields()"> コーチ・OG/OB</label>
+            <label><input type="radio" name="oppType" value="coach" onchange="toggleOpponentFields()"> コーチ・OG</label>
             <label><input type="radio" name="oppType" value="external" onchange="toggleOpponentFields()"> 部外（他校）の人</label>
           </div>
         </div>
@@ -148,7 +148,6 @@
             <select id="match-opp-coach-role">
               <option value="コーチ">コーチ</option>
               <option value="OG">OG</option>
-              <option value="OB">OB</option>
             </select>
           </div>
           <div class="form-group">
@@ -178,7 +177,7 @@
     <div id="member-tab-history" class="card hidden">
       <h2>過去の対戦結果一覧</h2>
       <h3>部内の選手との対戦</h3><div id="history-internal-list"></div>
-      <h3 style="margin-top: 1.5rem;">コーチ・OG/OBとの対戦</h3><div id="history-coach-list"></div>
+      <h3 style="margin-top: 1.5rem;">コーチ・OGとの対戦</h3><div id="history-coach-list"></div>
       <h3 style="margin-top: 1.5rem;">部外（他校）の選手との対戦</h3><div id="history-external-list"></div>
     </div>
     <div id="member-tab-stats" class="card hidden">
@@ -223,7 +222,7 @@
       <div class="table-wrap"><table><thead><tr><th>氏名（フルネーム）</th><th>パスワード</th><th>級（昇級変更）</th><th>操作</th></tr></thead><tbody id="admin-members-tbody"></tbody></table></div>
     </div>
     <div id="admin-tab-coaches" class="card hidden">
-      <h2>コーチ・OG/OB 対戦記録（平等確認用）</h2>
+      <h2>コーチ・OG 対戦記録（平等確認用）</h2>
       <div class="table-wrap">
         <table>
           <thead><tr><th>相手</th><th>区分</th><th>合計試合数</th><th>対戦した部員数</th><th>最終対戦日</th></tr></thead>
@@ -384,9 +383,6 @@
     document.getElementById('opp-internal-field').classList.toggle('hidden', type !== 'internal');
     document.getElementById('opp-coach-field').classList.toggle('hidden', type !== 'coach');
     document.getElementById('opp-external-field').classList.toggle('hidden', type !== 'external');
-    document.getElementById('match-opp-coach-name').required = (type === 'coach');
-    document.getElementById('match-opp-external').required = (type === 'external');
-    document.getElementById('match-opp-school').required = (type === 'external');
   }
 
   async function handleAddMatch(e) {
@@ -433,7 +429,7 @@
     const msg = document.getElementById('match-msg'); msg.textContent = '共有シートに保存しました！'; msg.classList.remove('hidden');
     setTimeout(() => msg.classList.add('hidden'), 3000);
     document.getElementById('match-diff').value = '';
-    document.getElementById('match-opp-coach-name').value = '';
+    if (oppType === 'coach') document.getElementById('match-opp-coach-name').value = '';
   }
 
   function getUserMatches(userName) {
@@ -441,10 +437,9 @@
     const list = [];
     state.matches.forEach(m => {
       if (normalizeFullName(m.memberName) === me) {
-        const gradeLabel = m.oppType === 'coach' ? (m.oppSchool || 'コーチ') : (m.oppGrade || m.grade || '-');
         list.push({
           ...m,
-          grade: gradeLabel,
+          grade: m.oppType === 'coach' ? (m.oppSchool || 'コーチ・OG') : (m.oppGrade || m.grade || '-'),
           isMirrored: false
         });
       } else if (m.oppType === 'internal' && normalizeFullName(m.oppName) === me) {
@@ -480,7 +475,7 @@
       }
     });
     document.getElementById('history-internal-list').innerHTML = buildAccordion(ig, '部内戦の記録はありません。');
-    document.getElementById('history-coach-list').innerHTML = buildAccordion(cg, 'コーチ・OG/OBとの対戦記録はありません。');
+    document.getElementById('history-coach-list').innerHTML = buildAccordion(cg, 'コーチ・OGとの対戦記録はありません。');
     document.getElementById('history-external-list').innerHTML = buildAccordion(eg, '部外戦の記録はありません。');
   }
 
@@ -617,15 +612,15 @@
     const listEl = document.getElementById('admin-coach-list');
 
     if (!coachMatches.length) {
-      summaryTbody.innerHTML = '<tr><td colspan="5">コーチ・OG/OBとの対戦記録はありません。</td></tr>';
+      summaryTbody.innerHTML = '<tr><td colspan="5">コーチ・OGとの対戦記録はありません。</td></tr>';
       listEl.innerHTML = '<p style="color:#718096;">記録なし</p>';
       return;
     }
 
     const groups = {};
     coachMatches.forEach(m => {
-      const key = `${m.oppName}__${m.oppSchool || 'コーチ'}`;
-      if (!groups[key]) groups[key] = { name: m.oppName, role: m.oppSchool || 'コーチ', items: [] };
+      const key = `${m.oppName}__${m.oppSchool || 'コーチ・OG'}`;
+      if (!groups[key]) groups[key] = { name: m.oppName, role: m.oppSchool || 'コーチ・OG', items: [] };
       groups[key].items.push(m);
     });
 
