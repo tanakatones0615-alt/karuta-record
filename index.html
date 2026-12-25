@@ -161,17 +161,25 @@
           <select id="match-opp-internal" onchange="updateInternalOppGradePreview()"></select>
           <div style="font-size:0.85rem; color:#4a5568; margin-top:0.35rem;">相手の登録級：<strong id="opp-internal-grade-label">-</strong>（自動反映）</div>
         </div>
-        <div id="opp-coach-field" class="grid-2 hidden">
-          <div class="form-group">
-            <label>区分</label>
-            <select id="match-opp-coach-role">
-              <option value="コーチ">コーチ</option>
-              <option value="OG">OG</option>
-            </select>
+        <div id="opp-coach-field" class="hidden">
+          <div class="grid-2">
+            <div class="form-group">
+              <label>区分</label>
+              <select id="match-opp-coach-role">
+                <option value="コーチ">コーチ</option>
+                <option value="OG">OG</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>相手氏名</label>
+              <input type="text" id="match-opp-coach-name" placeholder="例: 山田 花子">
+            </div>
           </div>
           <div class="form-group">
-            <label>相手氏名</label>
-            <input type="text" id="match-opp-coach-name" placeholder="例: 山田 花子">
+            <label>相手の級</label>
+            <select id="match-opp-coach-grade">
+              <option value="A級">A級</option><option value="B級">B級</option><option value="C級">C級</option><option value="D級">D級</option><option value="E級">E級</option>
+            </select>
           </div>
         </div>
         <div id="opp-external-field" class="hidden">
@@ -180,7 +188,7 @@
             <div class="form-group"><label>相手氏名（フルネーム）</label><input type="text" id="match-opp-external"></div>
           </div>
           <div class="form-group">
-            <label>相手の級（部外戦のみ入力）</label>
+            <label>相手の級</label>
             <select id="match-opp-external-grade">
               <option value="A級">A級</option><option value="B級">B級</option><option value="C級">C級</option><option value="D級">D級</option><option value="E級">E級</option>
             </select>
@@ -243,15 +251,6 @@
     <div id="admin-tab-coaches" class="card hidden">
       <h2>コーチ・OG 対戦マトリクス（行：コーチ・OG / 列：部員・最新対戦日）</h2>
       <div class="table-wrap matrix-wrap"><table id="coach-matrix-table"></table></div>
-      <h3 style="margin-top: 1.5rem;">平等確認サマリー</h3>
-      <div class="table-wrap">
-        <table>
-          <thead><tr><th>相手</th><th>区分</th><th>合計試合数</th><th>対戦した部員数</th><th>最終対戦日</th></tr></thead>
-          <tbody id="admin-coach-summary-tbody"></tbody>
-        </table>
-      </div>
-      <h3 style="margin-top: 1.5rem;">相手別の詳細履歴</h3>
-      <div id="admin-coach-list"></div>
     </div>
     <div id="admin-tab-external" class="card hidden">
       <h2>他校の選手データ（学校別グループ）</h2>
@@ -423,7 +422,7 @@
     } else if (oppType === 'coach') {
       oppSchool = document.getElementById('match-opp-coach-role').value;
       oppName = normalizeFullName(document.getElementById('match-opp-coach-name').value);
-      oppGrade = '';
+      oppGrade = document.getElementById('match-opp-coach-grade').value;
     } else {
       oppSchool = document.getElementById('match-opp-school').value.trim();
       oppName = normalizeFullName(document.getElementById('match-opp-external').value);
@@ -458,9 +457,10 @@
     const list = [];
     state.matches.forEach(m => {
       if (normalizeFullName(m.memberName) === me) {
+        const fallbackGrade = m.oppType === 'coach' ? (m.oppSchool || '-') : (m.grade || '-');
         list.push({
           ...m,
-          grade: m.oppType === 'coach' ? (m.oppSchool || 'コーチ・OG') : (m.oppGrade || m.grade || '-'),
+          grade: m.oppGrade || fallbackGrade,
           isMirrored: false
         });
       } else if (m.oppType === 'internal' && normalizeFullName(m.oppName) === me) {
@@ -505,7 +505,7 @@
     document.getElementById('stats-month').classList.toggle('hidden', type !== 'month');
     document.getElementById('stats-year').classList.toggle('hidden', type !== 'year');
     const target = type === 'month' ? document.getElementById('stats-month').value : document.getElementById('stats-year').value;
-    const my = getUserMatches(currentUser.name).filter(m => m.oppType !== 'coach' && m.date.startsWith(target) && GRADES.includes(m.grade));
+    const my = getUserMatches(currentUser.name).filter(m => m.date.startsWith(target) && GRADES.includes(m.grade));
     let totAll = 0, winAll = 0;
     let html = GRADES.map(g => {
       const list = my.filter(m => m.grade === g);
@@ -626,8 +626,6 @@
 
   function renderAdminCoach() {
     const matrixEl = document.getElementById('coach-matrix-table');
-    const summaryTbody = document.getElementById('admin-coach-summary-tbody');
-    const listEl = document.getElementById('admin-coach-list');
 
     const coachMatches = state.matches
       .filter(m => m.oppType === 'coach')
@@ -635,8 +633,6 @@
 
     if (!coachMatches.length) {
       matrixEl.innerHTML = '<tr><td>コーチ・OGとの対戦記録はありません。</td></tr>';
-      summaryTbody.innerHTML = '<tr><td colspan="5">コーチ・OGとの対戦記録はありません。</td></tr>';
-      listEl.innerHTML = '<p style="color:#718096;">記録なし</p>';
       return;
     }
 
@@ -646,18 +642,17 @@
       short: toLastName(m.name)
     }));
 
-    const groups = {};
+    const coaches = {};
     const latestDateMatrix = {};
 
     coachMatches.forEach(m => {
       const coachName = normalizeFullName(m.oppName) || '不明';
       const role = m.oppSchool || 'コーチ・OG';
       const key = `${coachName}__${role}`;
-      if (!groups[key]) {
-        groups[key] = { key, name: coachName, role, items: [] };
+      if (!coaches[key]) {
+        coaches[key] = { key, name: coachName, role };
         latestDateMatrix[key] = {};
       }
-      groups[key].items.push(m);
 
       const memberNorm = normalizeFullName(m.memberName);
       const prev = latestDateMatrix[key][memberNorm];
@@ -669,15 +664,15 @@
       }
     });
 
-    const groupArr = Object.values(groups).sort((a, b) => a.items.length - b.items.length || a.name.localeCompare(b.name, 'ja'));
+    const coachRows = Object.values(coaches).sort((a, b) => a.name.localeCompare(b.name, 'ja'));
 
-    // n × 30（部員数）行列：行＝コーチ・OG、列＝部員、各マス＝最新対戦の日付のみ
     let matrixHtml = '<thead><tr><th>コーチ・OG</th>' + memberCols.map(mc =>
       `<th title="${mc.full}">${mc.short}</th>`
     ).join('') + '</tr></thead><tbody>';
 
-    groupArr.forEach(g => {
-      matrixHtml += `<tr><th title="${g.name}（${g.role}）">${g.name}</th>` + memberCols.map(mc => {
+    coachRows.forEach(g => {
+      const rowLabel = `${g.name}（${g.role}）`;
+      matrixHtml += `<tr><th title="${rowLabel}">${rowLabel}</th>` + memberCols.map(mc => {
         const cell = latestDateMatrix[g.key][mc.norm];
         return cell
           ? `<td class="coach-date-cell cell-played" title="${mc.full}（${cell.rawDate}）">${cell.label}</td>`
@@ -685,39 +680,6 @@
       }).join('') + '</tr>';
     });
     matrixEl.innerHTML = matrixHtml + '</tbody>';
-
-    // 平等確認サマリー（新しい順で最終対戦日を判定）
-    summaryTbody.innerHTML = groupArr.map(g => {
-      const sortedDesc = [...g.items].sort((a, b) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt);
-      const uniqueMembers = new Set(g.items.map(x => normalizeFullName(x.memberName)));
-      const latestDate = sortedDesc[0].date;
-      return `<tr><td><strong>${g.name}</strong></td><td>${g.role}</td><td>${g.items.length}戦</td><td>${uniqueMembers.size}人</td><td>${formatDateShort(latestDate)}</td></tr>`;
-    }).join('');
-
-    // 詳細履歴（削除ボタン付き）
-    listEl.innerHTML = groupArr.map(g => {
-      const sortedDesc = [...g.items].sort((a, b) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt);
-      return `
-        <div class="accordion-item">
-          <div class="accordion-header" onclick="this.nextElementSibling.classList.toggle('open')">
-            <span>${g.name}（${g.role}・${sortedDesc.length}戦）</span><span>▼</span>
-          </div>
-          <div class="accordion-body">
-            <table>
-              <thead><tr><th>日付</th><th>部員</th><th>結果</th><th>操作</th></tr></thead>
-              <tbody>${sortedDesc.map(r => `
-                <tr>
-                  <td>${formatDateShort(r.date)}</td>
-                  <td>${r.memberName}</td>
-                  <td><span class="record-badge ${r.result==='win'?'badge-win':'badge-lose'}">${r.result==='win'?'〇':'×'}${r.diff}</span></td>
-                  <td><button class="btn btn-danger" onclick="deleteMatch('${r.id}')">削除</button></td>
-                </tr>
-              `).join('')}</tbody>
-            </table>
-          </div>
-        </div>
-      `;
-    }).join('');
   }
 
   function renderAdminExternal() {
