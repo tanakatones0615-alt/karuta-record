@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>競技かるた対戦結果記録ソフト（共有版）</title>
+  <title>競技かるた対戦結果記録ソフト</title>
   <style>
     :root {
       --primary: #2b6cb0;
@@ -390,7 +390,7 @@
     const res = await apiPost({ action: 'addMatch', match });
     if (!res.ok) { alert('保存失敗: ' + res.error); return; }
     state.matches.push(match);
-    const msg = document.getElementById('match-msg'); msg.textContent = '共有シートに保存しました！'; msg.classList.remove('hidden');
+    const msg = document.getElementById('match-msg'); msg.textContent = '保存されました！'; msg.classList.remove('hidden');
     setTimeout(() => msg.classList.add('hidden'), 3000);
     document.getElementById('match-diff').value = '';
   }
