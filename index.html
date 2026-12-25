@@ -30,7 +30,7 @@
     .form-group { margin-bottom: 1rem; }
     label { display: block; font-weight: bold; margin-bottom: 0.25rem; font-size: 0.9rem; }
     input, select { width: 100%; padding: 0.5rem; border: 1px solid #cbd5e0; border-radius: 4px; font-size: 1rem; }
-    .radio-group { display: flex; gap: 1rem; align-items: center; }
+    .radio-group { display: flex; gap: 1rem; align-items: center; flex-wrap: wrap; }
     .radio-group input { width: auto; }
     .btn { background: var(--primary); color: #fff; border: none; padding: 0.6rem 1.2rem; border-radius: 4px; cursor: pointer; font-size: 0.95rem; font-weight: bold; }
     .btn:hover { background: var(--primary-hover); }
@@ -133,6 +133,7 @@
           <label>対戦相手の区分</label>
           <div class="radio-group">
             <label><input type="radio" name="oppType" value="internal" checked onchange="toggleOpponentFields()"> 部内の人</label>
+            <label><input type="radio" name="oppType" value="coach" onchange="toggleOpponentFields()"> コーチ・OG/OB</label>
             <label><input type="radio" name="oppType" value="external" onchange="toggleOpponentFields()"> 部外（他校）の人</label>
           </div>
         </div>
@@ -140,6 +141,20 @@
           <label>対戦相手（部内・フルネーム）</label>
           <select id="match-opp-internal" onchange="updateInternalOppGradePreview()"></select>
           <div style="font-size:0.85rem; color:#4a5568; margin-top:0.35rem;">相手の登録級：<strong id="opp-internal-grade-label">-</strong>（自動反映）</div>
+        </div>
+        <div id="opp-coach-field" class="grid-2 hidden">
+          <div class="form-group">
+            <label>区分</label>
+            <select id="match-opp-coach-role">
+              <option value="コーチ">コーチ</option>
+              <option value="OG">OG</option>
+              <option value="OB">OB</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>お名前（フルネーム）</label>
+            <input type="text" id="match-opp-coach-name" placeholder="例: 山田 花子">
+          </div>
         </div>
         <div id="opp-external-field" class="hidden">
           <div class="grid-2">
@@ -163,6 +178,7 @@
     <div id="member-tab-history" class="card hidden">
       <h2>過去の対戦結果一覧</h2>
       <h3>部内の選手との対戦</h3><div id="history-internal-list"></div>
+      <h3 style="margin-top: 1.5rem;">コーチ・OG/OBとの対戦</h3><div id="history-coach-list"></div>
       <h3 style="margin-top: 1.5rem;">部外（他校）の選手との対戦</h3><div id="history-external-list"></div>
     </div>
     <div id="member-tab-stats" class="card hidden">
@@ -179,6 +195,7 @@
     <div class="tabs">
       <button class="tab-btn active" onclick="switchAdminTab('matrix', this)">総当たり表</button>
       <button class="tab-btn" onclick="switchAdminTab('members', this)">部員管理</button>
+      <button class="tab-btn" onclick="switchAdminTab('coaches', this)">コーチ・OG記録</button>
       <button class="tab-btn" onclick="switchAdminTab('external', this)">他校の選手データ</button>
     </div>
     <div id="admin-tab-matrix" class="card">
@@ -204,6 +221,17 @@
         </div>
       </form>
       <div class="table-wrap"><table><thead><tr><th>氏名（フルネーム）</th><th>パスワード</th><th>級（昇級変更）</th><th>操作</th></tr></thead><tbody id="admin-members-tbody"></tbody></table></div>
+    </div>
+    <div id="admin-tab-coaches" class="card hidden">
+      <h2>コーチ・OG/OB 対戦記録（平等確認用）</h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>相手</th><th>区分</th><th>合計試合数</th><th>対戦した部員数</th><th>最終対戦日</th></tr></thead>
+          <tbody id="admin-coach-summary-tbody"></tbody>
+        </table>
+      </div>
+      <h3 style="margin-top: 1.5rem;">相手別の詳細履歴</h3>
+      <div id="admin-coach-list"></div>
     </div>
     <div id="admin-tab-external" class="card hidden">
       <h2>他校の選手データ（学校別グループ）</h2>
@@ -253,7 +281,7 @@
     state = { members: data.members || [], matches: data.matches || [], adminPass: data.adminPass || 'admin' };
     if (rerender && currentUser) {
       if (currentUser.role === 'member') { populateInternalOpponents(); renderMemberHistory(); renderStats(); }
-      if (currentUser.role === 'admin') { renderMatrix(); renderRanking(); renderAdminMembers(); renderAdminExternal(); }
+      if (currentUser.role === 'admin') { renderMatrix(); renderRanking(); renderAdminMembers(); renderAdminCoach(); renderAdminExternal(); }
     }
   }
 
@@ -306,7 +334,7 @@
       document.getElementById('view-admin').classList.remove('hidden');
       document.getElementById('header-user').classList.remove('hidden');
       document.getElementById('current-user-label').textContent = 'ログイン中: 管理者';
-      renderMatrix(); renderRanking(); renderAdminMembers(); renderAdminExternal();
+      renderMatrix(); renderRanking(); renderAdminMembers(); renderAdminCoach(); renderAdminExternal();
     } catch (ex) { err.textContent = '通信エラー: ' + ex.message; err.classList.remove('hidden'); }
   }
 
@@ -326,10 +354,11 @@
   }
 
   function switchAdminTab(t, btn) {
-    ['matrix','members','external'].forEach(k => document.getElementById(`admin-tab-${k}`).classList.toggle('hidden', k !== t));
+    ['matrix','members','coaches','external'].forEach(k => document.getElementById(`admin-tab-${k}`).classList.toggle('hidden', k !== t));
     btn.parentElement.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active')); btn.classList.add('active');
     if (t === 'matrix') { renderMatrix(); renderRanking(); }
     if (t === 'members') renderAdminMembers();
+    if (t === 'coaches') renderAdminCoach();
     if (t === 'external') renderAdminExternal();
   }
 
@@ -351,9 +380,13 @@
   }
 
   function toggleOpponentFields() {
-    const isInternal = document.querySelector('input[name="oppType"]:checked').value === 'internal';
-    document.getElementById('opp-internal-field').classList.toggle('hidden', !isInternal);
-    document.getElementById('opp-external-field').classList.toggle('hidden', isInternal);
+    const type = document.querySelector('input[name="oppType"]:checked').value;
+    document.getElementById('opp-internal-field').classList.toggle('hidden', type !== 'internal');
+    document.getElementById('opp-coach-field').classList.toggle('hidden', type !== 'coach');
+    document.getElementById('opp-external-field').classList.toggle('hidden', type !== 'external');
+    document.getElementById('match-opp-coach-name').required = (type === 'coach');
+    document.getElementById('match-opp-external').required = (type === 'external');
+    document.getElementById('match-opp-school').required = (type === 'external');
   }
 
   async function handleAddMatch(e) {
@@ -362,13 +395,20 @@
     const meMember = findMemberByName(currentUser.name);
     const myGrade = (meMember && meMember.grade) || 'E級';
 
+    let oppSchool = '';
     let oppName = '';
     let oppGrade = '';
+
     if (oppType === 'internal') {
       oppName = normalizeFullName(document.getElementById('match-opp-internal').value);
       const oppMember = findMemberByName(oppName);
       oppGrade = (oppMember && oppMember.grade) || '';
+    } else if (oppType === 'coach') {
+      oppSchool = document.getElementById('match-opp-coach-role').value;
+      oppName = normalizeFullName(document.getElementById('match-opp-coach-name').value);
+      oppGrade = '';
     } else {
+      oppSchool = document.getElementById('match-opp-school').value.trim();
       oppName = normalizeFullName(document.getElementById('match-opp-external').value);
       oppGrade = document.getElementById('match-opp-external-grade').value;
     }
@@ -378,7 +418,7 @@
       date: document.getElementById('match-date').value,
       memberName: normalizeFullName(currentUser.name),
       oppType,
-      oppSchool: oppType === 'external' ? document.getElementById('match-opp-school').value.trim() : '',
+      oppSchool,
       oppName,
       grade: myGrade,
       memberGrade: myGrade,
@@ -393,6 +433,7 @@
     const msg = document.getElementById('match-msg'); msg.textContent = '共有シートに保存しました！'; msg.classList.remove('hidden');
     setTimeout(() => msg.classList.add('hidden'), 3000);
     document.getElementById('match-diff').value = '';
+    document.getElementById('match-opp-coach-name').value = '';
   }
 
   function getUserMatches(userName) {
@@ -400,14 +441,13 @@
     const list = [];
     state.matches.forEach(m => {
       if (normalizeFullName(m.memberName) === me) {
-        // 自分が登録した行 → 相手の級（oppGrade）を表示・集計に使う
+        const gradeLabel = m.oppType === 'coach' ? (m.oppSchool || 'コーチ') : (m.oppGrade || m.grade || '-');
         list.push({
           ...m,
-          grade: m.oppGrade || m.grade || '-',
+          grade: gradeLabel,
           isMirrored: false
         });
       } else if (m.oppType === 'internal' && normalizeFullName(m.oppName) === me) {
-        // 相手が登録した行（反転表示） → 登録者＝対戦相手の級（memberGrade）を表示・集計に使う
         list.push({
           ...m,
           oppName: m.memberName,
@@ -423,17 +463,24 @@
   function buildAccordion(groups, emptyMsg) {
     const keys = Object.keys(groups);
     if (!keys.length) return `<p style="color:#718096;">${emptyMsg}</p>`;
-    return keys.map(k => `<div class="accordion-item"><div class="accordion-header" onclick="this.nextElementSibling.classList.toggle('open')"><span>${k}（${groups[k].length}戦）</span><span>▼</span></div><div class="accordion-body"><table><thead><tr><th>日付</th><th>級</th><th>結果</th><th>操作</th></tr></thead><tbody>${groups[k].map(r => `<tr><td>${formatDateShort(r.date)}</td><td>${r.grade}</td><td><span class="record-badge ${r.result==='win'?'badge-win':'badge-lose'}">${r.result==='win'?'〇':'×'}${r.diff}</span></td><td>${!r.isMirrored ? `<button class="btn btn-danger" onclick="deleteMatch('${r.id}')">削除</button>` : '-'}</td></tr>`).join('')}</tbody></table></div></div>`).join('');
+    return keys.map(k => `<div class="accordion-item"><div class="accordion-header" onclick="this.nextElementSibling.classList.toggle('open')"><span>${k}（${groups[k].length}戦）</span><span>▼</span></div><div class="accordion-body"><table><thead><tr><th>日付</th><th>級・区分</th><th>結果</th><th>操作</th></tr></thead><tbody>${groups[k].map(r => `<tr><td>${formatDateShort(r.date)}</td><td>${r.grade}</td><td><span class="record-badge ${r.result==='win'?'badge-win':'badge-lose'}">${r.result==='win'?'〇':'×'}${r.diff}</span></td><td>${!r.isMirrored ? `<button class="btn btn-danger" onclick="deleteMatch('${r.id}')">削除</button>` : '-'}</td></tr>`).join('')}</tbody></table></div></div>`).join('');
   }
 
   function renderMemberHistory() {
     const my = getUserMatches(currentUser.name);
-    const ig = {}, eg = {};
+    const ig = {}, cg = {}, eg = {};
     my.forEach(m => {
       if (m.oppType === 'internal') (ig[m.oppName] = ig[m.oppName] || []).push(m);
-      else { const k = `${m.oppSchool} - ${m.oppName}`; (eg[k] = eg[k] || []).push(m); }
+      else if (m.oppType === 'coach') {
+        const k = m.oppSchool ? `${m.oppName}（${m.oppSchool}）` : m.oppName;
+        (cg[k] = cg[k] || []).push(m);
+      } else {
+        const k = `${m.oppSchool} - ${m.oppName}`;
+        (eg[k] = eg[k] || []).push(m);
+      }
     });
     document.getElementById('history-internal-list').innerHTML = buildAccordion(ig, '部内戦の記録はありません。');
+    document.getElementById('history-coach-list').innerHTML = buildAccordion(cg, 'コーチ・OG/OBとの対戦記録はありません。');
     document.getElementById('history-external-list').innerHTML = buildAccordion(eg, '部外戦の記録はありません。');
   }
 
@@ -442,7 +489,7 @@
     document.getElementById('stats-month').classList.toggle('hidden', type !== 'month');
     document.getElementById('stats-year').classList.toggle('hidden', type !== 'year');
     const target = type === 'month' ? document.getElementById('stats-month').value : document.getElementById('stats-year').value;
-    const my = getUserMatches(currentUser.name).filter(m => m.date.startsWith(target) && GRADES.includes(m.grade));
+    const my = getUserMatches(currentUser.name).filter(m => m.oppType !== 'coach' && m.date.startsWith(target) && GRADES.includes(m.grade));
     let totAll = 0, winAll = 0;
     let html = GRADES.map(g => {
       const list = my.filter(m => m.grade === g);
@@ -549,6 +596,7 @@
     if (currentUser && currentUser.role === 'admin') {
       renderMatrix();
       renderRanking();
+      renderAdminCoach();
       renderAdminExternal();
     }
   }
@@ -558,6 +606,56 @@
       const opts = GRADES.map(g => `<option value="${g}" ${(m.grade || 'E級') === g ? 'selected' : ''}>${g}</option>`).join('');
       return `<tr><td>${m.name}</td><td><code>${m.password}</code></td><td><select onchange="updateMemberGrade('${m.id}', this.value)" style="width:auto; padding:0.25rem 0.5rem;">${opts}</select></td><td><button class="btn btn-danger" onclick="deleteMember('${m.id}')">削除</button></td></tr>`;
     }).join('') || '<tr><td colspan="4">登録なし</td></tr>';
+  }
+
+  function renderAdminCoach() {
+    const coachMatches = state.matches
+      .filter(m => m.oppType === 'coach')
+      .sort((a, b) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt);
+
+    const summaryTbody = document.getElementById('admin-coach-summary-tbody');
+    const listEl = document.getElementById('admin-coach-list');
+
+    if (!coachMatches.length) {
+      summaryTbody.innerHTML = '<tr><td colspan="5">コーチ・OG/OBとの対戦記録はありません。</td></tr>';
+      listEl.innerHTML = '<p style="color:#718096;">記録なし</p>';
+      return;
+    }
+
+    const groups = {};
+    coachMatches.forEach(m => {
+      const key = `${m.oppName}__${m.oppSchool || 'コーチ'}`;
+      if (!groups[key]) groups[key] = { name: m.oppName, role: m.oppSchool || 'コーチ', items: [] };
+      groups[key].items.push(m);
+    });
+
+    const groupArr = Object.values(groups).sort((a, b) => a.items.length - b.items.length);
+    summaryTbody.innerHTML = groupArr.map(g => {
+      const uniqueMembers = new Set(g.items.map(x => normalizeFullName(x.memberName)));
+      const latestDate = g.items[0].date;
+      return `<tr><td><strong>${g.name}</strong></td><td>${g.role}</td><td>${g.items.length}戦</td><td>${uniqueMembers.size}人</td><td>${formatDateShort(latestDate)}</td></tr>`;
+    }).join('');
+
+    listEl.innerHTML = groupArr.map(g => `
+      <div class="accordion-item">
+        <div class="accordion-header" onclick="this.nextElementSibling.classList.toggle('open')">
+          <span>${g.name}（${g.role}・${g.items.length}戦）</span><span>▼</span>
+        </div>
+        <div class="accordion-body">
+          <table>
+            <thead><tr><th>日付</th><th>部員</th><th>結果</th><th>操作</th></tr></thead>
+            <tbody>${g.items.map(r => `
+              <tr>
+                <td>${formatDateShort(r.date)}</td>
+                <td>${r.memberName}</td>
+                <td><span class="record-badge ${r.result==='win'?'badge-win':'badge-lose'}">${r.result==='win'?'〇':'×'}${r.diff}</span></td>
+                <td><button class="btn btn-danger" onclick="deleteMatch('${r.id}')">削除</button></td>
+              </tr>
+            `).join('')}</tbody>
+          </table>
+        </div>
+      </div>
+    `).join('');
   }
 
   function renderAdminExternal() {
