@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>競技かるた対戦結果記録ソフト</title>
+  <title>競技かるた対戦結果記録ソフト（共有版）</title>
   <style>
     :root {
       --primary: #2b6cb0;
@@ -81,7 +81,7 @@
 <body>
 
 <header>
-  <h1>競技かるた 対戦結果記録システム</h1>
+  <h1>競技かるた 対戦結果記録システム（共有版）</h1>
   <div id="header-user" class="hidden">
     <span id="current-user-label" style="margin-right: 0.75rem; font-size: 0.9rem;"></span>
     <button class="btn btn-secondary btn-sm" onclick="syncFromServer(true)">再読み込み</button>
@@ -390,7 +390,7 @@
     const res = await apiPost({ action: 'addMatch', match });
     if (!res.ok) { alert('保存失敗: ' + res.error); return; }
     state.matches.push(match);
-    const msg = document.getElementById('match-msg'); msg.textContent = '保存されました！'; msg.classList.remove('hidden');
+    const msg = document.getElementById('match-msg'); msg.textContent = '共有シートに保存しました！'; msg.classList.remove('hidden');
     setTimeout(() => msg.classList.add('hidden'), 3000);
     document.getElementById('match-diff').value = '';
   }
@@ -423,7 +423,7 @@
   function buildAccordion(groups, emptyMsg) {
     const keys = Object.keys(groups);
     if (!keys.length) return `<p style="color:#718096;">${emptyMsg}</p>`;
-    return keys.map(k => `<div class="accordion-item"><div class="accordion-header" onclick="this.nextElementSibling.classList.toggle('open')"><span>${k}（${groups[k].length}戦）</span><span>▼</span></div><div class="accordion-body"><table><thead><tr><th>日付</th><th>級</th><th>結果</th></tr></thead><tbody>${groups[k].map(r=>`<tr><td>${formatDateShort(r.date)}</td><td>${r.grade}</td><td><span class="record-badge ${r.result==='win'?'badge-win':'badge-lose'}">${r.result==='win'?'〇':'×'}${r.diff}</span></td></tr>`).join('')}</tbody></table></div></div>`).join('');
+    return keys.map(k => `<div class="accordion-item"><div class="accordion-header" onclick="this.nextElementSibling.classList.toggle('open')"><span>${k}（${groups[k].length}戦）</span><span>▼</span></div><div class="accordion-body"><table><thead><tr><th>日付</th><th>級</th><th>結果</th><th>操作</th></tr></thead><tbody>${groups[k].map(r => `<tr><td>${formatDateShort(r.date)}</td><td>${r.grade}</td><td><span class="record-badge ${r.result==='win'?'badge-win':'badge-lose'}">${r.result==='win'?'〇':'×'}${r.diff}</span></td><td>${!r.isMirrored ? `<button class="btn btn-danger" onclick="deleteMatch('${r.id}')">削除</button>` : '-'}</td></tr>`).join('')}</tbody></table></div></div>`).join('');
   }
 
   function renderMemberHistory() {
@@ -537,6 +537,22 @@
     state.members = state.members.filter(m => m.id !== id); renderAdminMembers();
   }
 
+  async function deleteMatch(id) {
+    if (!confirm('この対戦記録を削除しますか？')) return;
+    const res = await apiPost({ action: 'deleteMatch', id });
+    if (!res.ok) { alert('削除失敗: ' + res.error); return; }
+    state.matches = state.matches.filter(m => String(m.id) !== String(id));
+    if (currentUser && currentUser.role === 'member') {
+      renderMemberHistory();
+      renderStats();
+    }
+    if (currentUser && currentUser.role === 'admin') {
+      renderMatrix();
+      renderRanking();
+      renderAdminExternal();
+    }
+  }
+
   function renderAdminMembers() {
     document.getElementById('admin-members-tbody').innerHTML = state.members.map(m => {
       const opts = GRADES.map(g => `<option value="${g}" ${(m.grade || 'E級') === g ? 'selected' : ''}>${g}</option>`).join('');
@@ -550,7 +566,7 @@
     ext.forEach(m => { schools[m.oppSchool] = schools[m.oppSchool] || {}; (schools[m.oppSchool][m.oppName] = schools[m.oppSchool][m.oppName] || []).push(m); });
     const keys = Object.keys(schools);
     document.getElementById('admin-external-list').innerHTML = keys.length ? keys.map(sc => {
-      const players = Object.keys(schools[sc]).map(p => `<div class="accordion-item" style="margin-top:0.5rem;"><div class="accordion-header" onclick="this.nextElementSibling.classList.toggle('open')"><span>${p}（${schools[sc][p].length}件）</span><span>▼</span></div><div class="accordion-body"><table><thead><tr><th>日付</th><th>当部部員</th><th>級</th><th>結果</th></tr></thead><tbody>${schools[sc][p].map(r=>`<tr><td>${formatDateShort(r.date)}</td><td>${r.memberName}</td><td>${r.grade}</td><td><span class="record-badge ${r.result==='win'?'badge-win':'badge-lose'}">${r.result==='win'?'〇':'×'}${r.diff}</span></td></tr>`).join('')}</tbody></table></div></div>`).join('');
+      const players = Object.keys(schools[sc]).map(p => `<div class="accordion-item" style="margin-top:0.5rem;"><div class="accordion-header" onclick="this.nextElementSibling.classList.toggle('open')"><span>${p}（${schools[sc][p].length}件）</span><span>▼</span></div><div class="accordion-body"><table><thead><tr><th>日付</th><th>当部部員</th><th>級</th><th>結果</th><th>操作</th></tr></thead><tbody>${schools[sc][p].map(r=>`<tr><td>${formatDateShort(r.date)}</td><td>${r.memberName}</td><td>${r.grade}</td><td><span class="record-badge ${r.result==='win'?'badge-win':'badge-lose'}">${r.result==='win'?'〇':'×'}${r.diff}</span></td><td><button class="btn btn-danger" onclick="deleteMatch('${r.id}')">削除</button></td></tr>`).join('')}</tbody></table></div></div>`).join('');
       return `<div class="accordion-item"><div class="accordion-header" style="background:#edf2f7;" onclick="this.nextElementSibling.classList.toggle('open')"><span>🏫 ${sc}</span><span>▼</span></div><div class="accordion-body">${players}</div></div>`;
     }).join('') : '<p style="color:#718096;">他校の記録はありません。</p>';
   }
