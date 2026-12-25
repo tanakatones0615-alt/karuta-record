@@ -49,6 +49,7 @@
     .cell-win { background: var(--win); color: var(--win-text); font-weight: bold; }
     .cell-lose { background: var(--lose); color: var(--lose-text); font-weight: bold; }
     .cell-self { background: #cbd5e0; }
+    .cell-played { background: var(--total-bg); color: var(--primary-hover); font-weight: bold; }
     .rank-1 { background: #fefcbf; font-weight: bold; }
     .accordion-item { border: 1px solid var(--border); border-radius: 4px; margin-bottom: 0.5rem; }
     .accordion-header { background: #f7fafc; padding: 0.75rem 1rem; cursor: pointer; font-weight: bold; display: flex; justify-content: space-between; align-items: center; }
@@ -65,14 +66,32 @@
     .note-box { background: #edf2f7; padding: 0.6rem 0.9rem; border-radius: 4px; font-size: 0.9rem; margin-bottom: 1rem; }
     @media (max-width: 720px) { .grid-2, .grid-3 { grid-template-columns: 1fr; } }
 
-    #admin-tab-matrix .table-wrap { max-height: 70vh; overflow: auto; }
-    #matrix-table { border-collapse: separate; border-spacing: 0; font-size: 0.78rem; margin-top: 0.5rem; }
-    #matrix-table th, #matrix-table td { border: 1px solid var(--border); padding: 0.35rem; text-align: center; }
-    #matrix-table thead th { position: sticky; top: 0; z-index: 2; background: #edf2f7; }
-    #matrix-table tbody th:first-child { position: sticky; left: 0; z-index: 1; background: #edf2f7; text-align: left; white-space: nowrap; }
-    #matrix-table thead th:first-child { left: 0; z-index: 3; }
+    #admin-tab-matrix .table-wrap,
+    #admin-tab-coaches .matrix-wrap { max-height: 70vh; overflow: auto; }
+    #matrix-table,
+    #coach-matrix-table { border-collapse: separate; border-spacing: 0; font-size: 0.78rem; margin-top: 0.5rem; }
+    #matrix-table th, #matrix-table td,
+    #coach-matrix-table th, #coach-matrix-table td { border: 1px solid var(--border); padding: 0.35rem; text-align: center; }
+    #matrix-table thead th,
+    #coach-matrix-table thead th { position: sticky; top: 0; z-index: 2; background: #edf2f7; }
+    #matrix-table tbody th:first-child,
+    #coach-matrix-table tbody th:first-child { position: sticky; left: 0; z-index: 1; background: #edf2f7; text-align: left; white-space: nowrap; }
+    #matrix-table thead th:first-child,
+    #coach-matrix-table thead th:first-child { left: 0; z-index: 3; }
     #matrix-table .matrix-cell {
       min-width: 90px;
+      white-space: nowrap;
+      line-height: 1.2;
+    }
+    #coach-matrix-table thead th:not(:first-child) {
+      min-width: 52px;
+      max-width: 72px;
+      padding-left: 0.2rem;
+      padding-right: 0.2rem;
+      white-space: nowrap;
+    }
+    #coach-matrix-table .coach-date-cell {
+      min-width: 64px;
       white-space: nowrap;
       line-height: 1.2;
     }
@@ -222,7 +241,9 @@
       <div class="table-wrap"><table><thead><tr><th>氏名（フルネーム）</th><th>パスワード</th><th>級（昇級変更）</th><th>操作</th></tr></thead><tbody id="admin-members-tbody"></tbody></table></div>
     </div>
     <div id="admin-tab-coaches" class="card hidden">
-      <h2>コーチ・OG 対戦記録（平等確認用）</h2>
+      <h2>コーチ・OG 対戦マトリクス（行：コーチ・OG / 列：部員・最新対戦日）</h2>
+      <div class="table-wrap matrix-wrap"><table id="coach-matrix-table"></table></div>
+      <h3 style="margin-top: 1.5rem;">平等確認サマリー</h3>
       <div class="table-wrap">
         <table>
           <thead><tr><th>相手</th><th>区分</th><th>合計試合数</th><th>対戦した部員数</th><th>最終対戦日</th></tr></thead>
@@ -604,53 +625,99 @@
   }
 
   function renderAdminCoach() {
-    const coachMatches = state.matches
-      .filter(m => m.oppType === 'coach')
-      .sort((a, b) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt);
-
+    const matrixEl = document.getElementById('coach-matrix-table');
     const summaryTbody = document.getElementById('admin-coach-summary-tbody');
     const listEl = document.getElementById('admin-coach-list');
 
+    const coachMatches = state.matches
+      .filter(m => m.oppType === 'coach')
+      .sort((a, b) => a.date.localeCompare(b.date) || a.createdAt - b.createdAt);
+
     if (!coachMatches.length) {
+      matrixEl.innerHTML = '<tr><td>コーチ・OGとの対戦記録はありません。</td></tr>';
       summaryTbody.innerHTML = '<tr><td colspan="5">コーチ・OGとの対戦記録はありません。</td></tr>';
       listEl.innerHTML = '<p style="color:#718096;">記録なし</p>';
       return;
     }
 
+    const memberCols = state.members.map(m => ({
+      norm: normalizeFullName(m.name),
+      full: m.name,
+      short: toLastName(m.name)
+    }));
+
     const groups = {};
+    const latestDateMatrix = {};
+
     coachMatches.forEach(m => {
-      const key = `${m.oppName}__${m.oppSchool || 'コーチ・OG'}`;
-      if (!groups[key]) groups[key] = { name: m.oppName, role: m.oppSchool || 'コーチ・OG', items: [] };
+      const coachName = normalizeFullName(m.oppName) || '不明';
+      const role = m.oppSchool || 'コーチ・OG';
+      const key = `${coachName}__${role}`;
+      if (!groups[key]) {
+        groups[key] = { key, name: coachName, role, items: [] };
+        latestDateMatrix[key] = {};
+      }
       groups[key].items.push(m);
+
+      const memberNorm = normalizeFullName(m.memberName);
+      const prev = latestDateMatrix[key][memberNorm];
+      if (!prev || prev.rawDate.localeCompare(m.date) <= 0) {
+        latestDateMatrix[key][memberNorm] = {
+          rawDate: m.date,
+          label: formatDateShort(m.date)
+        };
+      }
     });
 
-    const groupArr = Object.values(groups).sort((a, b) => a.items.length - b.items.length);
+    const groupArr = Object.values(groups).sort((a, b) => a.items.length - b.items.length || a.name.localeCompare(b.name, 'ja'));
+
+    // n × 30（部員数）行列：行＝コーチ・OG、列＝部員、各マス＝最新対戦の日付のみ
+    let matrixHtml = '<thead><tr><th>コーチ・OG</th>' + memberCols.map(mc =>
+      `<th title="${mc.full}">${mc.short}</th>`
+    ).join('') + '</tr></thead><tbody>';
+
+    groupArr.forEach(g => {
+      matrixHtml += `<tr><th title="${g.name}（${g.role}）">${g.name}</th>` + memberCols.map(mc => {
+        const cell = latestDateMatrix[g.key][mc.norm];
+        return cell
+          ? `<td class="coach-date-cell cell-played" title="${mc.full}（${cell.rawDate}）">${cell.label}</td>`
+          : '<td class="coach-date-cell">-</td>';
+      }).join('') + '</tr>';
+    });
+    matrixEl.innerHTML = matrixHtml + '</tbody>';
+
+    // 平等確認サマリー（新しい順で最終対戦日を判定）
     summaryTbody.innerHTML = groupArr.map(g => {
+      const sortedDesc = [...g.items].sort((a, b) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt);
       const uniqueMembers = new Set(g.items.map(x => normalizeFullName(x.memberName)));
-      const latestDate = g.items[0].date;
+      const latestDate = sortedDesc[0].date;
       return `<tr><td><strong>${g.name}</strong></td><td>${g.role}</td><td>${g.items.length}戦</td><td>${uniqueMembers.size}人</td><td>${formatDateShort(latestDate)}</td></tr>`;
     }).join('');
 
-    listEl.innerHTML = groupArr.map(g => `
-      <div class="accordion-item">
-        <div class="accordion-header" onclick="this.nextElementSibling.classList.toggle('open')">
-          <span>${g.name}（${g.role}・${g.items.length}戦）</span><span>▼</span>
+    // 詳細履歴（削除ボタン付き）
+    listEl.innerHTML = groupArr.map(g => {
+      const sortedDesc = [...g.items].sort((a, b) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt);
+      return `
+        <div class="accordion-item">
+          <div class="accordion-header" onclick="this.nextElementSibling.classList.toggle('open')">
+            <span>${g.name}（${g.role}・${sortedDesc.length}戦）</span><span>▼</span>
+          </div>
+          <div class="accordion-body">
+            <table>
+              <thead><tr><th>日付</th><th>部員</th><th>結果</th><th>操作</th></tr></thead>
+              <tbody>${sortedDesc.map(r => `
+                <tr>
+                  <td>${formatDateShort(r.date)}</td>
+                  <td>${r.memberName}</td>
+                  <td><span class="record-badge ${r.result==='win'?'badge-win':'badge-lose'}">${r.result==='win'?'〇':'×'}${r.diff}</span></td>
+                  <td><button class="btn btn-danger" onclick="deleteMatch('${r.id}')">削除</button></td>
+                </tr>
+              `).join('')}</tbody>
+            </table>
+          </div>
         </div>
-        <div class="accordion-body">
-          <table>
-            <thead><tr><th>日付</th><th>部員</th><th>結果</th><th>操作</th></tr></thead>
-            <tbody>${g.items.map(r => `
-              <tr>
-                <td>${formatDateShort(r.date)}</td>
-                <td>${r.memberName}</td>
-                <td><span class="record-badge ${r.result==='win'?'badge-win':'badge-lose'}">${r.result==='win'?'〇':'×'}${r.diff}</span></td>
-                <td><button class="btn btn-danger" onclick="deleteMatch('${r.id}')">削除</button></td>
-              </tr>
-            `).join('')}</tbody>
-          </table>
-        </div>
-      </div>
-    `).join('');
+      `;
+    }).join('');
   }
 
   function renderAdminExternal() {
